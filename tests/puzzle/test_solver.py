@@ -6245,3 +6245,32 @@ def test_solver_logs_age_filtered_versions_on_success(
     solver.solve()
 
     log_age_filtered_versions_spy.assert_called_once_with(level="info", reset=True)
+
+
+def test_solver_featured_dependency_keeps_marker_on_cache_hit(
+    package: ProjectPackage,
+    pool: RepositoryPool,
+    repo: Repository,
+    io: NullIO,
+) -> None:
+    """Featured dependency hitting DependencyCache must keep its own marker."""
+    dep_featured = Factory.create_dependency(
+        "A", {"version": ">=1.0", "extras": ["fast"]}
+    )
+    dep_scoped = get_dependency("A", "==2.0")
+    dep_scoped.marker = parse_marker('sys_platform == "win32"')
+    package.add_dependency(dep_featured)
+    package.add_dependency(dep_scoped)
+
+    pkg_a_1 = get_package("A", "1.0")
+    pkg_a_1.extras = {canonicalize_name("fast"): []}
+    pkg_a_2 = get_package("A", "2.0")
+    pkg_a_2.extras = {canonicalize_name("fast"): []}
+    repo.add_package(pkg_a_1)
+    repo.add_package(pkg_a_2)
+
+    solver = Solver(package, pool, [], [], io)
+    solved = solver._solve()
+
+    assert pkg_a_2 in solved
+    assert solved[pkg_a_2].markers[canonicalize_name("main")].is_any()

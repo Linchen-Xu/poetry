@@ -145,10 +145,13 @@ class DependencyCache:
             self._cached_dependencies_by_level[decision_level].append(key)
 
         if dependency.features and packages:
-            # Use the cached dependency so that a possible explicit source is set.
-            return PackageCollection(
-                packages[0].dependency.with_features(dependency.features), packages
-            )
+            # Preserve an explicit source from the cached dependency without
+            # overwriting the requested dependency's marker or constraint.
+            cached_dependency = packages[0].dependency
+            if not dependency.source_name and cached_dependency.source_name:
+                dependency = dependency.clone()
+                dependency.source_name = cached_dependency.source_name
+            return PackageCollection(dependency, packages)
 
         return packages
 
